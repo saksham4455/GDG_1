@@ -1,7 +1,13 @@
 import { GoogleGenAI } from "@google/genai";
 import { ScanResult, WasteItem, WasteCategory } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+
+if (!apiKey) {
+  console.error("Gemini API Key is missing! Please set VITE_GEMINI_API_KEY in .env");
+}
+
+const ai = new GoogleGenAI({ apiKey: apiKey || '' });
 
 const SYSTEM_PROMPT = `
 You are an expert waste management assistant. Your goal is to identify ALL distinct waste objects in the provided image.
@@ -59,18 +65,18 @@ export const analyzeWasteImage = async (base64Image: string): Promise<Omit<ScanR
     const parsed = JSON.parse(jsonString);
 
     if (!parsed.items || !Array.isArray(parsed.items)) {
-       // Fallback if model returns single object instead of array structure
-       if (parsed.itemName) {
-           parsed.items = [parsed];
-       } else {
-           throw new Error("Invalid response structure");
-       }
+      // Fallback if model returns single object instead of array structure
+      if (parsed.itemName) {
+        parsed.items = [parsed];
+      } else {
+        throw new Error("Invalid response structure");
+      }
     }
 
     const items: WasteItem[] = parsed.items.map((item: any) => {
       let category = WasteCategory.UNKNOWN;
       const catStr = item.category?.toLowerCase() || '';
-      
+
       if (catStr.includes('bio') || catStr.includes('organic') || catStr.includes('compost')) category = WasteCategory.BIODEGRADABLE;
       else if (catStr.includes('non-recyclable') || catStr.includes('residual') || catStr.includes('landfill')) category = WasteCategory.NON_RECYCLABLE;
       else if (catStr.includes('recyclable') || catStr.includes('paper') || catStr.includes('plastic') || catStr.includes('glass') || catStr.includes('metal')) category = WasteCategory.RECYCLABLE;
